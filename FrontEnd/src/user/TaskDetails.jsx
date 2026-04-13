@@ -1,0 +1,205 @@
+import React, { useEffect, useState } from "react";
+import DashBoardLayout from "../components/DashBoardLayout";
+import { useParams } from "react-router-dom";
+import axiosInstance from "../utils/axiosInstance";
+import moment from "moment";
+import AvtarGroup from "../components/AvtarGroup";
+import TodoCheckList from "../components/TodoCheckList";
+
+const TaskDetails = () => {
+  const { id } = useParams();
+  const [task, setTask] = useState(null);
+
+  const getStatusTagColor = (status) => {
+    switch (status) {
+      case "In Progress":
+        return "text-cyan-500 bg-cyan-50 border border-cyan-500/10";
+
+      case "Completed":
+        return "text-lime-500 bg-lime-50 border border-lime-500/10";
+
+      case "Pending":
+        return "text-violet-500 bg-violet-50 border border-violet-500/10";
+
+      default:
+        return "text-gray-500 bg-gray-50 border border-gray-500/10";
+    }
+  };
+
+  const getTaskDetailsById = async () => {
+    try {
+      const response = await axiosInstance.get(`/tasks/${id}`);
+
+      if (response.data) {
+        const taskInfo = response.data;
+        setTask(taskInfo);
+        console.log(taskInfo);
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const updatedTodoList = async (index) => {
+    const todoCheckList=[...task?.todoCheckList]
+    const taskId=id
+
+    if(todoCheckList && todoCheckList[index]){
+      todoCheckList[index].completed =!todoCheckList[index].completed
+
+      try {
+        const response=await axiosInstance.put(`/tasks/${id}/todo`,{
+          todoCheckList,
+        })
+
+        if(response.status ===200){
+          setTask(response.data?.task || task)
+        }else{
+          todoCheckList[index].completed =!todoCheckList[index].completed
+        }
+        
+      } catch (error) {
+        todoCheckList[index].completed=!todoCheckList[index].completed
+        
+      }
+    }
+  };
+
+  const handleLinkClick = (link) => {
+    if(!/^https?:\/\//i.test(link)){
+      link="https://" +link
+    }
+    window.open(link, "_blank");
+  };
+
+  useEffect(() => {
+    if (id) {
+      getTaskDetailsById();
+    }
+  }, [id]);
+
+  return (
+    <DashBoardLayout activeMenu={"My Tasks"}>
+      <div className="mt-5 px-4 sm:px-6 lg:px-6">
+        {task && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-4">
+            <div className="md:col-span-3 space-y-6">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 transition-all hover:shadow-md">
+                <div className="flex flex-col space-y-3">
+                  <h2 className="text-lg font-bold text-gray-900 tracking-tight">
+                    {task?.title}
+                  </h2>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div
+                      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${getStatusTagColor(task?.status)}`}
+                    >
+                      {task?.status}
+                      <span className="w-2 h-2 rounded-full ml-2 bg-current opacity-80"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4">
+                  <InfoBox label="Description" value={task?.description} />
+                </div>
+
+                <div className="grid grid-cols-12 gap-4 mt-4">
+                  <div className="col-span-6 md:col-span-4">
+                    <InfoBox label={"Priority"} value={task?.priority} />
+                  </div>
+                  <div className="col-span-6 md:col-span-4">
+                    <InfoBox
+                      label={"Due Date"}
+                      value={
+                        task?.dueDate
+                          ? moment(task?.dueDate).format("Do MMM YYYY")
+                          : "N/A"
+                      }
+                    />
+                  </div>
+
+                  <div className="col-span-6 md:col-span-4">
+                    <label className="text-xs font-medium text-slate-500">
+                      Assigned To
+                    </label>
+                    <AvtarGroup
+                      avatars={
+                        task?.assignedTo?.map(
+                          (item) => item?.profileImageUrl,
+                        ) || []
+                      }
+                      maxVisible={5}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-2">
+                  <label className="text-xs font-medium text-slate-500">
+                    Todo Checklist
+                  </label>
+
+                  {task?.todoCheckList?.map((item, index) => (
+                    <TodoCheckList
+                      key={`todo_${index}`}
+                      text={item.text}
+                      isChecked={item?.completed}
+                      onChange={() => updatedTodoList(index)}
+                    />
+                  ))}
+                </div>
+
+                {task?.attachments?.length > 0 && (
+                  <div className="mt-4">
+                    <label className="text-xs font-medium text-slate-500">
+                      attachements
+                    </label>
+
+                    {task?.attachments?.map((link, index) => (
+                      <Attachment
+                        key={`link_${index}`}
+                        link={link}
+                        index={index}
+                        onClick={() => handleLinkClick(link)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </DashBoardLayout>
+  );
+};
+
+export default TaskDetails;
+
+const InfoBox = ({ label, value }) => {
+  return (
+    <>
+      <label className="text-xs font-medium text-slate-500">{label}</label>
+
+      <p className="text-[13px] md:text-sm font-medium text-gray-700 mt-0.5">
+        {value}
+      </p>
+    </>
+  );
+};
+
+const Attachment = ({ link, onClick, index }) => {
+  return (
+    <div className="flex justify-between bg-gray-50 border border-gray-100 px-3 py-3 rounded-md mb-3 mt-2 cursor-pointer" onClick={onClick}>
+      <div className="flex flex-1 items-center gap-3">
+        <span className="text-xs text-gray-400 font-semibold mr-2">
+          {index <9 ? `0${index+1}` :index+1}
+        </span>
+
+        <p className="text-xs text-black">{link}</p>
+
+      </div>
+
+    </div>
+  );
+};
